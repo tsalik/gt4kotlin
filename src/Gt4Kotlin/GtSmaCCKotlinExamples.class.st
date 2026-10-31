@@ -230,6 +230,41 @@ class Outer {
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> companionObjectPropertyGetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model outer companion getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Outer.kt'
+						-> 'package com.example
+
+class Outer {
+    companion object {
+        val greeting: String
+            get() {
+                return "Hello"
+            }
+    }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	outer := model allModelClasses detect: [ :each | each name = 'Outer' ].
+	companion := model allModelClasses detect: [ :each | each name = 'Companion' ].
+	self assert: model allModelMethods size equals: 1.
+	getters := model allModelMethods
+			select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter parentType == companion.
+	self assert: (companion methods includes: getter).
+	self assert: (outer methods includes: getter) not.
+	self assert: getter mooseName equals: 'com::example::Outer::Companion.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> declaredTypesForwardReference [
 	<gtExample>
 	<return: #FAMIXAttribute>
@@ -812,6 +847,36 @@ object B
 	self assert: attribute parentType == classA.
 	self assert: attribute declaredType == objectB.
 	^ attribute
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> objectExpressionIsParsedAsTrailingLambda [
+	"The SmaCC Kotlin grammar is ambiguous here: objectLiteral has an optional class body, so the parser reads `object : Greeter` as a bodyless object literal and its `{ ... }` as a trailing lambda passed to it. The object literal is visited, but its members are not inside it."
+	<gtExample>
+	<return: #KotlinObjectLiteralNode>
+	| ast objectLiteral greet |
+	ast := KotlinParser
+			parse: 'package com.example
+
+interface Greeter {
+    fun greet()
+}
+
+fun greeter(): Greeter = object : Greeter {
+    override fun greet() {}
+}'.
+	objectLiteral := (ast allNodesOfType: KotlinObjectLiteralNode) first.
+	self assert: objectLiteral source asString equals: 'object : Greeter'.
+	self assert: objectLiteral declarations isEmpty.
+	self assert: objectLiteral parent suffix class equals: KotlinCallSuffixNode.
+	greet := (ast allNodesOfType: KotlinFunctionDeclarationNode)
+			detect: [ :each | 
+				each name source = 'greet'
+					and: [ each source includesSubstring: 'override' ] ].
+	self assert: (greet allParents includes: objectLiteral) not.
+	self
+		assert: (greet allParents anySatisfy: [ :each | each isKindOf: KotlinLambdaExpressionNode ]).
+	^ objectLiteral
 ]
 
 { #category : 'examples' }
@@ -1754,6 +1819,249 @@ class Example constructor()
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyExpressionGetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model class getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    val greeting: String
+        get() = "Hello"
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods size equals: 1.
+	class := model allModelClasses detect: [ :each | each name = 'Example' ].
+	getters := model allModelMethods
+			select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter parentType == class.
+	self assert: getter mooseName equals: 'com::example::Example.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyGetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model class getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    val greeting: String
+        get() {
+            return "Hello"
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods size equals: 1.
+	class := model allModelClasses detect: [ :each | each name = 'Example' ].
+	getters := model allModelMethods
+			select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter parentType == class.
+	self assert: getter mooseName equals: 'com::example::Example.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyGetterAndSetter [
+	<gtExample>
+	<return: #Collection>
+	| directory model class getter setter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    var greeting: String = "Hello"
+        get() {
+            return field
+        }
+        set(value) {
+            field = value
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	class := model allModelClasses detect: [ :each | each name = 'Example' ].
+	self assert: model allModelMethods size equals: 2.
+	getter := model allModelMethods detect: [ :each | each name = 'greeting.get' ].
+	setter := model allModelMethods detect: [ :each | each name = 'greeting.set' ].
+	self assert: getter ~~ setter.
+	self assert: getter parentType == class.
+	self assert: setter parentType == class.
+	self assert: getter parameters isEmpty.
+	self assert: setter parameters size equals: 1.
+	^ {getter. setter}
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyGetterDestructuringDeclaration [
+	<gtExample>
+	<return: #Collection>
+	| directory model getter localVariables |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    val greeting: String
+        get() {
+            val (a, b) = Pair("Hello", "World")
+            return a + b
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	getter := model allModelMethods detect: [ :each | each name = 'greeting.get' ].
+	self
+		assert: (model allAttributes
+				noneSatisfy: [ :each | #('a' 'b') includes: each name ]).
+	localVariables := model allLocalVariables.
+	self
+		assert: (localVariables collect: [ :each | each name ]) asSet
+		equals: #('a' 'b') asSet.
+	self
+		assert: (localVariables allSatisfy: [ :each | each parentBehaviouralEntity == getter ]).
+	^ localVariables
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyGetterLocalVariable [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model getter local stringType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    val greeting: String
+        get() {
+            val prefix: String = "Hello"
+            return prefix
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: (model allAttributes noneSatisfy: [ :each | each name = 'prefix' ]).
+	self assert: model allLocalVariables size equals: 1.
+	local := model allLocalVariables first.
+	getter := model allModelMethods detect: [ :each | each name = 'greeting.get' ].
+	self assert: local name equals: 'prefix'.
+	self assert: local parentBehaviouralEntity == getter.
+	stringType := model allTypes detect: [ :each | each name = 'String' ].
+	self assert: local declaredType == stringType.
+	^ local
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertyPrivateSetterWithoutBody [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model class setters setter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    var count: Int = 0
+        private set
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	class := model allModelClasses detect: [ :each | each name = 'Example' ].
+	setters := model allModelMethods select: [ :each | each name = 'count.set' ].
+	self assert: setters size equals: 1.
+	setter := setters first.
+	self assert: setter parentType == class.
+	self assert: setter parameters isEmpty.
+	^ setter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertySetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model class setters setter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    var greeting: String = "Hello"
+        set(value) {
+            field = value
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods size equals: 1.
+	class := model allModelClasses detect: [ :each | each name = 'Example' ].
+	setters := model allModelMethods
+			select: [ :each | each name = 'greeting.set' ].
+	self assert: setters size equals: 1.
+	setter := setters first.
+	self assert: setter parentType == class.
+	self assert: (class methods includes: setter).
+	^ setter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassPropertySetterLocalVariable [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model setter local stringType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+    var greeting: String = "Hello"
+        set(value) {
+            val trimmed: String = value.trim()
+            field = trimmed
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: (model allAttributes noneSatisfy: [ :each | each name = 'trimmed' ]).
+	self assert: model allLocalVariables size equals: 1.
+	local := model allLocalVariables first.
+	setter := model allModelMethods detect: [ :each | each name = 'greeting.set' ].
+	self assert: local name equals: 'trimmed'.
+	self assert: local parentBehaviouralEntity == setter.
+	stringType := model allTypes detect: [ :each | each name = 'String' ].
+	self assert: local declaredType == stringType.
+	^ local
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleClassSecondaryConstructor [
 	<gtExample>
 	<return: #FAMIXMethod>
@@ -1927,6 +2235,37 @@ interface Example {}'} asDictionary.
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfacePropertyGetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model interface getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+interface Example {
+    val greeting: String
+        get() = "Hello"
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	interface := model allClasses detect: [ :each | each name = 'Example' ].
+	self assert: interface isInterface.
+	self assert: interface isStub not.
+	self assert: model allModelMethods size equals: 1.
+	getters := model allModelMethods
+			select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter parentType == interface.
+	self assert: (interface methods includes: getter).
+	self assert: getter mooseName equals: 'com::example::Example.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleObjectConstAttribute [
 	<gtExample>
 	<return: #FAMIXAttribute>
@@ -2036,6 +2375,38 @@ GtSmaCCKotlinExamples >> singleObjectMethod [
 	self assert: method mooseName equals: 'com::example::Example.greet()'.
 	self assert: method sourceText equals: 'fun greet() {}'.
 	^ method.
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleObjectPropertyGetter [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model object getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+object Example {
+    val greeting: String
+        get() {
+            return "Hello"
+        }
+}'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	object := model allModelClasses detect: [ :each | each name = 'Example' ].
+	self assert: object isKotlinObject.
+	self assert: model allModelMethods size equals: 1.
+	getters := model allModelMethods
+			select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter parentType == object.
+	self assert: (object methods includes: getter).
+	self assert: getter mooseName equals: 'com::example::Example.greeting.get()'.
+	^ getter
 ]
 
 { #category : 'examples' }
@@ -2204,6 +2575,197 @@ val name: String = "example"'} asDictionary.
 	^ variable
 ]
 
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertyExpressionGetter [
+	<gtExample>
+	<return: #FAMIXFunction>
+	| directory model getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+val greeting: String
+    get() = "Hello"'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods isEmpty.
+	getters := model allFunctions select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter container mooseName equals: 'com::example'.
+	self assert: getter mooseName equals: 'com::example.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertyGetter [
+	<gtExample>
+	<return: #FAMIXFunction>
+	| directory model getters getter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+val greeting: String
+    get() {
+        return "Hello"
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods isEmpty.
+	getters := model allFunctions select: [ :each | each name = 'greeting.get' ].
+	self assert: getters size equals: 1.
+	getter := getters first.
+	self assert: getter container mooseName equals: 'com::example'.
+	self assert: getter mooseName equals: 'com::example.greeting.get()'.
+	^ getter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertyGetterDestructuringDeclaration [
+	<gtExample>
+	<return: #Collection>
+	| directory model getter localVariables |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+val greeting: String
+    get() {
+        val (a, b) = Pair("Hello", "World")
+        return a + b
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	getter := model allFunctions detect: [ :each | each name = 'greeting.get' ].
+	self
+		assert: (model allGlobalVariables
+				noneSatisfy: [ :each | #('a' 'b') includes: each name ]).
+	localVariables := model allLocalVariables.
+	self
+		assert: (localVariables collect: [ :each | each name ]) asSet
+		equals: #('a' 'b') asSet.
+	self
+		assert: (localVariables allSatisfy: [ :each | each parentBehaviouralEntity == getter ]).
+	^ localVariables
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertyGetterLocalVariable [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model getter local stringType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+val greeting: String
+    get() {
+        val prefix: String = "Hello"
+        return prefix
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: (model allGlobalVariables noneSatisfy: [ :each | each name = 'prefix' ]).
+	self assert: model allLocalVariables size equals: 1.
+	local := model allLocalVariables first.
+	getter := model allFunctions detect: [ :each | each name = 'greeting.get' ].
+	self assert: local name equals: 'prefix'.
+	self assert: local parentBehaviouralEntity == getter.
+	stringType := model allTypes detect: [ :each | each name = 'String' ].
+	self assert: local declaredType == stringType.
+	^ local
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertySetter [
+	<gtExample>
+	<return: #FAMIXFunction>
+	| directory model setters setter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+var greeting: String = "Hello"
+    set(value) {
+        field = value
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelMethods isEmpty.
+	setters := model allFunctions select: [ :each | each name = 'greeting.set' ].
+	self assert: setters size equals: 1.
+	setter := setters first.
+	self assert: setter container mooseName equals: 'com::example'.
+	^ setter
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertySetterLocalVariable [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model setter local stringType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+var greeting: String = "Hello"
+    set(value) {
+        val trimmed: String = value.trim()
+        field = trimmed
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: (model allGlobalVariables noneSatisfy: [ :each | each name = 'trimmed' ]).
+	self assert: model allLocalVariables size equals: 1.
+	local := model allLocalVariables first.
+	setter := model allFunctions detect: [ :each | each name = 'greeting.set' ].
+	self assert: local name equals: 'trimmed'.
+	self assert: local parentBehaviouralEntity == setter.
+	stringType := model allTypes detect: [ :each | each name = 'String' ].
+	self assert: local declaredType == stringType.
+	^ local
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertySetterParameter [
+	<gtExample>
+	<return: #FAMIXParameter>
+	| directory model setter parameter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+var greeting: String = "Hello"
+    set(value) {
+        field = value
+    }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	setter := model allFunctions detect: [ :each | each name = 'greeting.set' ].
+	self assert: setter parameters size equals: 1.
+	parameter := setter parameters first.
+	self assert: parameter name equals: 'value'.
+	self assert: parameter parentBehaviouralEntity == setter.
+	self assert: parameter sourceText equals: 'value'.
+	self assert: ((model allWithType: FAMIXParameter) includes: parameter).
+	^ parameter
+]
+
 { #category : 'examples - support' }
 GtSmaCCKotlinExamples >> sourceDirectoryNamed: aString withFiles: aDictionary [
 	| sourceDirectory directory |
@@ -2289,6 +2851,34 @@ GtSmaCCKotlinExamples >> topLevelConstPropertyWithoutPackage [
 	self assert: stringType isStub.
 	self assert: stringType container mooseName equals: 'kotlin'.
 	^ variable
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> topLevelFunctionReturningObjectExpression [
+	<gtExample>
+	<return: #FAMIXFunction>
+	| directory model greeter greet |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Greeter.kt'
+						-> 'package com.example
+
+interface Greeter {
+    fun greet()
+}
+
+fun greeter(): Greeter = object : Greeter {
+    override fun greet() {}
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allModelClasses isEmpty.
+	greeter := model allFunctions detect: [ :each | each name = 'greeter' ].
+	greet := model allFunctions detect: [ :each | each name = 'greet' ].
+	self assert: greet container == greeter.
+	^ greet
 ]
 
 { #category : 'examples' }

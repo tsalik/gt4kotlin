@@ -337,11 +337,12 @@ GtSmaCCKotlinImporter >> ensureParameterNamed: aName typed: aTypeNode from: aNod
 			belongsTo: aBehaviouralEntity;
 			mooseModel: model;
 			yourself.
-	declaredTypeReferences
-		add: {param.
-				aTypeNode source.
-				aNode topParent.
-				scopeStack first}.
+	aTypeNode
+		ifNotNil: [ declaredTypeReferences
+				add: {param.
+						aTypeNode source.
+						aNode topParent.
+						scopeStack first} ].
 	currentFile addEntity: param.
 	^ param
 ]
@@ -601,9 +602,9 @@ GtSmaCCKotlinImporter >> visitFile: aFile [
 { #category : 'visiting' }
 GtSmaCCKotlinImporter >> visitFunctionDeclaration: aFunctionDeclaration [
 	| function |
-	function := (self currentScope isNil or: [ self currentScope isNamespace ])
-			ifTrue: [ self ensureFunctionFrom: aFunctionDeclaration in: self currentScope ]
-			ifFalse: [ self ensureMethodFrom: aFunctionDeclaration in: self currentScope ].
+	function := (self currentScope notNil and: [ self currentScope isType ])
+			ifTrue: [ self ensureMethodFrom: aFunctionDeclaration in: self currentScope ]
+			ifFalse: [ self ensureFunctionFrom: aFunctionDeclaration in: self currentScope ].
 	^ self
 		assignScope: function
 		around: [ super visitFunctionDeclaration: aFunctionDeclaration ]
@@ -618,6 +619,26 @@ GtSmaCCKotlinImporter >> visitFunctionValueParameter: aFunctionValueParameter [
 			from: aFunctionValueParameter
 			in: self currentScope.
 	^ super visitFunctionValueParameter: aFunctionValueParameter
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> visitGetter: aGetter [
+	| getter |
+	getter := (self currentScope isNotNil and: [ self currentScope isType ])
+			ifTrue: [ FAMIXMethod new
+					name: aGetter parent declaration name source , '.get';
+					parentType: self currentScope;
+					sourceAnchor: (self sourceAnchorFrom: aGetter);
+					mooseModel: model;
+					yourself ]
+			ifFalse: [ FAMIXFunction new
+					name: aGetter parent declaration name source , '.get';
+					container: self currentScope;
+					sourceAnchor: (self sourceAnchorFrom: aGetter);
+					mooseModel: model;
+					yourself ].
+	currentFile addEntity: getter.
+	^ self assignScope: getter around: [ super visitGetter: aGetter ]
 ]
 
 { #category : 'visiting' }
@@ -663,6 +684,35 @@ GtSmaCCKotlinImporter >> visitSecondaryConstructor: aSecondaryConstructor [
 	^ self
 		assignScope: constructor
 		around: [ super visitSecondaryConstructor: aSecondaryConstructor ]
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> visitSetter: aSetter [
+	| setter |
+	setter := (self currentScope isNotNil and: [ self currentScope isType ])
+			ifTrue: [ FAMIXMethod new
+					name: aSetter parent declaration name source , '.set';
+					parentType: self currentScope;
+					sourceAnchor: (self sourceAnchorFrom: aSetter);
+					mooseModel: model;
+					yourself ]
+			ifFalse: [ FAMIXFunction new
+					name: aSetter parent declaration name source , '.set';
+					container: self currentScope;
+					sourceAnchor: (self sourceAnchorFrom: aSetter);
+					mooseModel: model;
+					yourself ].
+	currentFile addEntity: setter.
+	^ self
+		assignScope: setter
+		around: [ aSetter parameter
+				ifNotNil: [ :aParameter | 
+					self
+						ensureParameterNamed: aParameter parameter name source
+						typed: aParameter parameter type
+						from: aParameter
+						in: setter ].
+			super visitSetter: aSetter ]
 ]
 
 { #category : 'visiting' }
