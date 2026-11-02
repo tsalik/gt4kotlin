@@ -2235,6 +2235,290 @@ interface Example {}'} asDictionary.
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodAnnotation [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+interface Example {
+    @Deprecated fun greet()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: (method annotationInstances includes: annotation).
+	self assert: annotation sourceText equals: '@Deprecated'.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'Deprecated'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'kotlin'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodAnnotationWithArguments [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation ast |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+interface Example {
+    @Deprecated("Use hello") fun greet()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: annotation sourceText equals: '@Deprecated("Use hello")'.
+	self assert: annotation annotationType name equals: 'Deprecated'.
+	self assert: annotation annotationType container mooseName equals: 'kotlin'.
+	ast := annotation propertyNamed: #ast ifAbsent: [ nil ].
+	self assert: (ast isKindOf: KotlinSingleAnnotationNode).
+	self assert: ast source equals: '@Deprecated("Use hello")'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodAnnotationWithTwoStarImportsIsUnknown [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.*
+import okhttp3.*
+
+interface Example {
+    @GET("topics") fun getTopics()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: '__UNKNOWN__'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodDefaultAnnotationWithStarImport [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.*
+
+interface Example {
+    @Deprecated("Use hello") fun greet()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	annotationType := annotation annotationType.
+	self assert: annotationType name equals: 'Deprecated'.
+	self assert: annotationType container mooseName equals: 'kotlin'.
+	self
+		assert: ((model allWithType: FAMIXAnnotationType)
+				noneSatisfy: [ :each | each container mooseName = 'retrofit2::http' ]).
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodImportedAnnotationOutsideTheModel [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.GET
+
+interface Example {
+    @GET("topics") fun getTopics()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'getTopics' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: annotation sourceText equals: '@GET("topics")'.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodImportedAnnotationWithAlias [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.GET as Get
+
+interface Example {
+    @Get("topics") fun getTopics()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'getTopics' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: annotation sourceText equals: '@Get("topics")'.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodParameterAnnotation [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model parameter annotations annotation |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.Query
+
+interface Example {
+    fun getTopics(@Query("id") ids: String)
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	parameter := (model allWithType: FAMIXParameter) detect: [ :each | each name = 'ids' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == parameter.
+	self assert: (parameter annotationInstances includes: annotation).
+	self assert: annotation sourceText equals: '@Query("id")'.
+	self assert: annotation annotationType name equals: 'Query'.
+	self assert: annotation annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodStarImportedAnnotationOutsideTheModel [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+import retrofit2.http.*
+
+interface Example {
+    @GET("topics") fun getTopics()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'getTopics' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleInterfaceMethodTwoAnnotations [
+	<gtExample>
+	<return: #FMAIXAnnotationInstanceGroup>
+	| directory model method annotations deprecated suppress |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+interface Example {
+    @Deprecated("x") @Suppress("y") fun greet()
+}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 2.
+	self assert: (annotations allSatisfy: [ :each | each annotatedEntity == method ]).
+	self assert: method annotationInstances size equals: 2.
+	deprecated := annotations detect: [ :each | each annotationType name = 'Deprecated' ].
+	suppress := annotations detect: [ :each | each annotationType name = 'Suppress' ].
+	self assert: deprecated sourceText equals: '@Deprecated("x")'.
+	self assert: suppress sourceText equals: '@Suppress("y")'.
+	self assert: suppress annotationType container mooseName equals: 'kotlin'.
+	^ model allAnnotationInstances
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleInterfacePropertyGetter [
 	<gtExample>
 	<return: #FAMIXMethod>
@@ -2462,6 +2746,33 @@ fun greet() {}'} asDictionary.
 	self assert: unitType isStub.
 	self assert: unitType container mooseName equals: 'kotlin'.
 	^ function
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelFunctionAnnotation [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model function annotations annotation |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+@Deprecated("Use hello") fun greet() {}'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	function := model allFunctions detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == function.
+	self assert: (function annotationInstances includes: annotation).
+	self assert: annotation sourceText equals: '@Deprecated("Use hello")'.
+	self assert: annotation annotationType name equals: 'Deprecated'.
+	self assert: annotation annotationType container mooseName equals: 'kotlin'.
+	^ annotation
 ]
 
 { #category : 'examples' }

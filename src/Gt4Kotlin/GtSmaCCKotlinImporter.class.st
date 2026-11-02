@@ -10,7 +10,8 @@ Class {
 		'scopeStack',
 		'declaredTypeReferences',
 		'superTypeReferences',
-		'currentFile'
+		'currentFile',
+		'annotationTypeReferences'
 	],
 	#category : 'Gt4Kotlin',
 	#package : 'Gt4Kotlin'
@@ -42,6 +43,21 @@ GtSmaCCKotlinImporter >> addModifiers: aCollection to: anEntity [
 				ifTrue: [ anEntity addModifier: each name source asSymbol ] ]
 ]
 
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> annotationTypeNamed: aString importedBy: anImportNode [
+	^ (self
+		ensureNamespaceFromNames: (anImportNode path names allButLast collect: [ :each | each source ]))
+		ifNil: [ self unknownAnnotationTypeNamed: aString ]
+		ifNotNil: [ :namespace | self annotationTypeNamed: aString inNamespace: namespace ]
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> annotationTypeNamed: aString inNamespace: aNamespace [
+	^ aNamespace children
+		detect: [ :each | each name = aString and: [ each isKindOf: FAMIXAnnotationType ] ]
+		ifNone: [ self createAnnotationType: aString in: aNamespace ]
+]
+
 { #category : 'private' }
 GtSmaCCKotlinImporter >> assignScope: aModelObject around: aBlock [
 	scopeStack addLast: aModelObject.
@@ -53,16 +69,21 @@ GtSmaCCKotlinImporter >> baseDirectory: anObject [
 	baseDirectory := anObject asFileReference.
 ]
 
-{ #category : 'accessing' }
+{ #category : 'importing' }
 GtSmaCCKotlinImporter >> buildDefaultImportedTypes [
 	self defaultImportedTypeNames
 		do: [ :each | 
 			| namespace |
 			namespace := self ensureNamespaceFromNames: each key.
-			each value do: [ :name | self createUnknownType: name in: namespace ] ]
+			each value do: [ :name | self createUnknownType: name in: namespace ] ].
+	self defaultImportedAnnotationTypeNames
+		do: [ :each | 
+			| namespace |
+			namespace := self ensureNamespaceFromNames: each key.
+			each value do: [ :name | self createAnnotationType: name in: namespace ] ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'importing' }
 GtSmaCCKotlinImporter >> buildKotlinModel [
 	model := MooseModel new.
 	model sourceLanguage: FAMIXKotlinSourceLanguage new.
@@ -72,8 +93,19 @@ GtSmaCCKotlinImporter >> buildKotlinModel [
 	self kotlinAstsDo: [:each | self accept: each].
 	self resolveDeclaredTypeReferences.
 	self resolveSuperTypeReferences.
+	self resolveAnnotationTypeReferences.
 	self addMethodSignatures.
 	^ model
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> createAnnotationType: aString in: aNamespace [
+	^ FAMIXAnnotationType new
+		name: aString;
+		isStub: true;
+		mooseModel: model;
+		container: aNamespace;
+		yourself
 ]
 
 { #category : 'accessing' }
@@ -123,6 +155,22 @@ GtSmaCCKotlinImporter >> currentScope [
 ]
 
 { #category : 'importing' }
+GtSmaCCKotlinImporter >> defaultImportedAnnotationTypeNamed: aString [
+	self defaultImportedNamespaces
+		do: [ :each | 
+			(each children
+				detect: [ :child | child name = aString and: [ child isKindOf: FAMIXAnnotationType ] ]
+				ifNone: [ nil ]) ifNotNil: [ :type | ^ type ] ].
+	^ nil
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> defaultImportedAnnotationTypeNames [
+	^ {#('kotlin')
+			-> #('BuilderInference' 'ConsistentCopyVisibility' 'ContextFunctionTypeParams' 'Deprecated' 'DeprecatedSinceKotlin' 'DslMarker' 'ExperimentalContextParameters' 'ExperimentalMultiplatform' 'ExperimentalStdlibApi' 'ExperimentalSubclassOptIn' 'ExperimentalUnsignedTypes' 'ExperimentalVersionOverloading' 'ExposedCopyVisibility' 'ExtensionFunctionType' 'IgnorableReturnValue' 'IntroducedAt' 'MustUseReturnValues' 'OptIn' 'OptionalExpectation' 'OverloadResolutionByLambdaReturnType' 'ParameterName' 'PublishedApi' 'ReplaceWith' 'RequiresOptIn' 'SinceKotlin' 'SubclassOptInRequired' 'Suppress' 'Throws' 'UnsafeVariance')}
+]
+
+{ #category : 'importing' }
 GtSmaCCKotlinImporter >> defaultImportedNamespaces [
 	^ self defaultImportedTypeNames
 		collect: [ :each | self ensureNamespaceFromNames: each key ]
@@ -151,6 +199,25 @@ GtSmaCCKotlinImporter >> defaultImportedTypeNames [
 		#('kotlin' 'sequences') -> #('Sequence' 'SequenceScope').
 		#('kotlin' 'text')
 			-> #('Appendable' 'CharacterCodingException' 'CharCategory' 'HexFormat' 'MatchGroup' 'MatchGroupCollection' 'MatchNamedGroupCollection' 'MatchResult' 'Regex' 'RegexOption' 'StringBuilder' 'Typography')}
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> ensureAnnotationInstanceFrom: aSingleAnnotationNode in: anEntity [
+	| typeNode instance |
+	typeNode := self superTypeNodeFrom: aSingleAnnotationNode annotation annotation.
+	instance := FAMIXAnnotationInstance new
+			annotatedEntity: anEntity;
+			sourceAnchor: (self sourceAnchorFrom: aSingleAnnotationNode);
+			mooseModel: model;
+			propertyNamed: #ast put: aSingleAnnotationNode;
+			yourself.
+	annotationTypeReferences
+		add: {instance.
+				typeNode source.
+				aSingleAnnotationNode topParent.
+				scopeStack first}.
+	currentFile addEntity: instance.
+	^ instance
 ]
 
 { #category : 'importing' }
@@ -231,6 +298,7 @@ GtSmaCCKotlinImporter >> ensureFunctionFrom: aFunctionDeclarationNode in: aNames
 						aFunctionDeclarationNode types last source.
 						aFunctionDeclarationNode topParent.
 						scopeStack first} ].
+	aFunctionDeclarationNode attributeNamed: #modelObject put: function.
 	currentFile addEntity: function.
 	^ function
 ]
@@ -303,6 +371,7 @@ GtSmaCCKotlinImporter >> ensureMethodFrom: functionDeclarationNode in: aContaine
 						functionDeclarationNode types last source.
 						functionDeclarationNode topParent.
 						scopeStack first} ].
+	functionDeclarationNode attributeNamed: #modelObject put: method.
 	currentFile addEntity: method.
 	^ method
 ]
@@ -343,6 +412,7 @@ GtSmaCCKotlinImporter >> ensureParameterNamed: aName typed: aTypeNode from: aNod
 						aTypeNode source.
 						aNode topParent.
 						scopeStack first} ].
+	aNode attributeNamed: #modelObject put: param.
 	currentFile addEntity: param.
 	^ param
 ]
@@ -402,6 +472,16 @@ GtSmaCCKotlinImporter >> ensureSecondaryConstructorFrom: aSecondaryConstructor i
 	^ constructor
 ]
 
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> explicitlyImportedAnnotationTypeNamed: aString in: aFileNode [
+	^ aFileNode imports
+		detect: [ :import | 
+			import star isNil
+				and: [ (import alias ifNil: [ import path names last ]) source = aString ] ]
+		ifFound: [ :import | self annotationTypeNamed: import path names last source importedBy: import ]
+		ifNone: [ nil ]
+]
+
 { #category : 'accessing' }
 GtSmaCCKotlinImporter >> explicitlyImportedTypeNamed: aString in: aFileNode [
 	^ aFileNode imports
@@ -420,6 +500,7 @@ GtSmaCCKotlinImporter >> initialize [
 	rootNamespaces := Dictionary new.
 	declaredTypeReferences := OrderedCollection new.
 	superTypeReferences := OrderedCollection new.
+	annotationTypeReferences := OrderedCollection new.
 ]
 
 { #category : 'accessing' }
@@ -428,6 +509,16 @@ GtSmaCCKotlinImporter >> kotlinAstsDo: aBlock [
 		ifNil: [ asts := (KotlinParser sourceFilesIn: baseDirectory)
 					collect: [ :each | KotlinParser parseFileWithErrors: each ] ].
 	asts do: aBlock
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> lookupAnnotationTypeNamed: aString inFile: aFileNode namespace: aNamespace [
+	(self explicitlyImportedAnnotationTypeNamed: aString in: aFileNode)
+		ifNotNil: [ :type | ^ type ].
+	(self defaultImportedAnnotationTypeNamed: aString) ifNotNil: [ :type | ^ type ].
+	(self starImportedAnnotationTypeNamed: aString in: aFileNode)
+		ifNotNil: [ :type | ^ type ].
+	^ self unknownAnnotationTypeNamed: aString
 ]
 
 { #category : 'private' }
@@ -455,6 +546,17 @@ GtSmaCCKotlinImporter >> recordSuperTypesOf: aType from: aDeclarationNode [
 						aDeclarationNode topParent.
 						scopeStack first.
 						self sourceAnchorFrom: superTypeNode} ]
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> resolveAnnotationTypeReferences [
+	annotationTypeReferences
+		do: [ :each | 
+			each first
+				annotationType: (self
+						lookupAnnotationTypeNamed: each second
+						inFile: each third
+						namespace: each fourth) ]
 ]
 
 { #category : 'private' }
@@ -492,6 +594,20 @@ GtSmaCCKotlinImporter >> sourceAnchorFrom: aNode [
 		startPos: aNode startPosition
 		endPos: aNode stopPosition
 		model: model
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> starImportedAnnotationTypeNamed: aString in: aFileNode [
+	"Outside the model a star import doesn't tell which names it brings in.
+	With a single star import we assume an unresolved annotation comes from it."
+
+	| starImports |
+	starImports := aFileNode imports select: [ :import | import star notNil ].
+	starImports size = 1 ifFalse: [ ^ nil ].
+	^ self
+		annotationTypeNamed: aString
+		inNamespace: (self
+				ensureNamespaceFromNames: (starImports first path names collect: [ :each | each source ]))
 ]
 
 { #category : 'accessing' }
@@ -535,6 +651,15 @@ GtSmaCCKotlinImporter >> typeNamed: aString inNamespace: aNamespace ifNone: aBlo
 	^ aNamespace children
 		detect: [ :each | each name = aString and: [ each isKindOf: FAMIXType ] ]
 		ifNone: aBlock.
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> unknownAnnotationTypeNamed: aString [
+	| unknown |
+	unknown := self ensureRootNamespace: '__UNKNOWN__'.
+	^ unknown children
+		detect: [ :each | each name = aString and: [ each isKindOf: FAMIXAnnotationType ] ]
+		ifNone: [ self createAnnotationType: aString in: unknown ]
 ]
 
 { #category : 'accessing' }
@@ -713,6 +838,13 @@ GtSmaCCKotlinImporter >> visitSetter: aSetter [
 						from: aParameter
 						in: setter ].
 			super visitSetter: aSetter ]
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> visitSingleAnnotation: aSingleAnnotation [
+	(aSingleAnnotation parent attributeNamed: #modelObject ifAbsent: [ nil ])
+		ifNotNil: [ :entity | self ensureAnnotationInstanceFrom: aSingleAnnotation in: entity ].
+	^ super visitSingleAnnotation: aSingleAnnotation
 ]
 
 { #category : 'visiting' }

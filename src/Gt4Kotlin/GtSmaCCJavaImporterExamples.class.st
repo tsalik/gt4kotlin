@@ -1253,6 +1253,195 @@ public interface Example {}
 	^ interface
 ]
 
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodAnnotation [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+public interface Example {
+        @Deprecated void greet();
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: (method annotationInstances includes: annotation).
+	self assert: annotation sourceText equals: '@Deprecated'.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'Deprecated'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'java::lang'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodAnnotationWithArguments [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation ast |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+public interface Example {
+        @Deprecated(since = "1") void greet();
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: annotation sourceText equals: '@Deprecated(since = "1")'.
+	self assert: annotation annotationType name equals: 'Deprecated'.
+	self assert: annotation annotationType container mooseName equals: 'java::lang'.
+	ast := annotation propertyNamed: #ast ifAbsent: [ nil ].
+	self assert: (ast isKindOf: JavaAnnotationNode).
+	self assert: ast source equals: '@Deprecated(since = "1")'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodImportedAnnotationOutsideTheModel [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+import retrofit2.http.GET;
+
+public interface Example {
+        @GET("topics") void getTopics();
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'getTopics' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	self assert: annotation sourceText equals: '@GET("topics")'.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodParameterAnnotation [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model parameter annotations annotation |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+import retrofit2.http.Query;
+
+public interface Example {
+        void getTopics(@Query("id") String ids);
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	parameter := (model allWithType: FAMIXParameter) detect: [ :each | each name = 'ids' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == parameter.
+	self assert: (parameter annotationInstances includes: annotation).
+	self assert: annotation sourceText equals: '@Query("id")'.
+	self assert: annotation annotationType name equals: 'Query'.
+	self assert: annotation annotationType container mooseName equals: 'retrofit2::http'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodStarImportedAnnotationOutsideTheModel [
+	<gtExample>
+	<return: #FAMIXAnnotationInstance>
+	| directory model method annotations annotation annotationType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+import retrofit2.http.*;
+
+public interface Example {
+        @GET("topics") void getTopics();
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'getTopics' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 1.
+	annotation := annotations first.
+	self assert: annotation annotatedEntity == method.
+	annotationType := annotation annotationType.
+	self assert: annotationType class equals: FAMIXAnnotationType.
+	self assert: annotationType name equals: 'GET'.
+	self assert: annotationType isStub.
+	self assert: annotationType container mooseName equals: '__UNKNOWN__'.
+	^ annotation
+]
+
+{ #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleInterfaceMethodTwoAnnotations [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model method annotations deprecated suppress |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+public interface Example {
+        @Deprecated @SuppressWarnings("unchecked") void greet();
+}'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	annotations := model allWithType: FAMIXAnnotationInstance.
+	self assert: annotations size equals: 2.
+	self assert: (annotations allSatisfy: [ :each | each annotatedEntity == method ]).
+	self assert: method annotationInstances size equals: 2.
+	deprecated := annotations detect: [ :each | each annotationType name = 'Deprecated' ].
+	suppress := annotations detect: [ :each | each annotationType name = 'SuppressWarnings' ].
+	self assert: deprecated sourceText equals: '@Deprecated'.
+	self assert: suppress sourceText equals: '@SuppressWarnings("unchecked")'.
+	self assert: suppress annotationType container mooseName equals: 'java::lang'.
+	^ method
+]
+
 { #category : 'examples - support' }
 GtSmaCCJavaImporterExamples >> sourceDirectoryNamed: aString withFiles: aDictionary [
 	| sourceDirectory directory |
