@@ -947,6 +947,38 @@ GtSmaCCJavaImporterExamples >> singleClassMethod [
 	^ method.
 ]
 
+{ #category : 'as yet unclassified' }
+GtSmaCCJavaImporterExamples >> singleClassMethodGenericParameterType [
+	<gtExample>
+	<return: #FAMIXParameter>
+	| directory model method parameter listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> '
+        package com.example;
+
+        import java.util.List;
+
+        public class Example {
+                public void greet(List<String> names) {}
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	parameter := method parameters first.
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: parameter declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'java::util::List'.
+	^ parameter
+]
+
 { #category : 'examples' }
 GtSmaCCJavaImporterExamples >> singleClassMethodGenericReturnType [
 	<gtExample>

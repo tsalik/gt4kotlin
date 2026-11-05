@@ -293,7 +293,7 @@ GtSmaCCKotlinImporter >> ensureFunctionFrom: aFunctionDeclarationNode in: aNames
 			yourself.
 	aFunctionDeclarationNode colonToken
 		ifNil: [ function declaredType: (self defaultImportedTypeNamed: 'Unit') ]
-		ifNotNil: [ self recordDeclaredType: aFunctionDeclarationNode of: function ].
+		ifNotNil: [ self recordDeclaredType: aFunctionDeclarationNode types last of: function ].
 	aFunctionDeclarationNode attributeNamed: #modelObject put: function.
 	currentFile addEntity: function.
 	^ function
@@ -362,7 +362,7 @@ GtSmaCCKotlinImporter >> ensureMethodFrom: functionDeclarationNode in: aContaine
 			yourself.
 	functionDeclarationNode colonToken
 		ifNil: [ method declaredType: (self defaultImportedTypeNamed: 'Unit') ]
-		ifNotNil: [ self recordDeclaredType: functionDeclarationNode of: method ].
+		ifNotNil: [ self recordDeclaredType: functionDeclarationNode types last of: method ].
 	functionDeclarationNode attributeNamed: #modelObject put: method.
 	currentFile addEntity: method.
 	^ method
@@ -398,12 +398,7 @@ GtSmaCCKotlinImporter >> ensureParameterNamed: aName typed: aTypeNode from: aNod
 			belongsTo: aBehaviouralEntity;
 			mooseModel: model;
 			yourself.
-	aTypeNode
-		ifNotNil: [ declaredTypeReferences
-				add: {param.
-						aTypeNode source.
-						aNode topParent.
-						scopeStack first} ].
+	aTypeNode ifNotNil: [ self recordDeclaredType: aTypeNode of: param ].
 	aNode attributeNamed: #modelObject put: param.
 	currentFile addEntity: param.
 	^ param
@@ -530,7 +525,7 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
 	^ declaredTypeReferences
 		add: {anEntity.
-				aTypeNode types last segments last name source.
+				aTypeNode segments last name source.
 				aTypeNode topParent.
 				currentFile}
 ]
