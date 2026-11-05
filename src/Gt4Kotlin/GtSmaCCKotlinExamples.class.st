@@ -1478,6 +1478,37 @@ GtSmaCCKotlinExamples >> singleClassMethod [
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodGenericReturnType [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model method listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        class Example {
+                fun names(): List<String> {
+                        return emptyList()
+                }
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: method declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'kotlin::collections::List'.
+	^ method
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleClassMethodImplicitUnitReturnType [
 	<gtExample>
 	<return: #FAMIXMethod>

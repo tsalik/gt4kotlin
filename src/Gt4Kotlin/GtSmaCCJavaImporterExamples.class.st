@@ -948,6 +948,40 @@ GtSmaCCJavaImporterExamples >> singleClassMethod [
 ]
 
 { #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleClassMethodGenericReturnType [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model method listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> '
+        package com.example;
+
+        import java.util.List;
+
+        public class Example {
+                public List<String> names() {
+                        return List.of();
+                }
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	method := model allModelMethods detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self assert: method declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'java::util::List'.
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: method declaredType notNil.
+	^ method
+]
+
+{ #category : 'examples' }
 GtSmaCCJavaImporterExamples >> singleClassMethodInFileEntities [
 	<gtExample>
 	<return: #FAMIXFile>

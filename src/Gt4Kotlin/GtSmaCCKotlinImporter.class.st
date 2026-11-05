@@ -368,7 +368,7 @@ GtSmaCCKotlinImporter >> ensureMethodFrom: functionDeclarationNode in: aContaine
 		ifNil: [ method declaredType: (self defaultImportedTypeNamed: 'Unit') ]
 		ifNotNil: [ declaredTypeReferences
 				add: {method.
-						functionDeclarationNode types last source.
+						functionDeclarationNode types last segments last name source.
 						functionDeclarationNode topParent.
 						scopeStack first} ].
 	functionDeclarationNode attributeNamed: #modelObject put: method.
