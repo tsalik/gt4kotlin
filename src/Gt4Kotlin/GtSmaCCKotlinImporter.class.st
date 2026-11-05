@@ -508,9 +508,15 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 
 { #category : 'importing' }
 GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
+	| typeName |
+	"Until deciding how to model nullable and function types, I'll record the whole source for these two cases.
+	The result will be nullables and function types will be recorded on the __UNKNOWN__ package"
+	typeName := (aTypeNode isKindOf: KotlinUserTypeNode)
+			ifTrue: [ aTypeNode segments last name source ]
+			ifFalse: [ aTypeNode source ].
 	^ declaredTypeReferences
 		add: {anEntity.
-				aTypeNode segments last name source.
+				typeName.
 				aTypeNode topParent.
 				currentFile}
 ]

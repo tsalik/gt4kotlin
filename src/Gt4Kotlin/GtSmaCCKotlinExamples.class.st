@@ -1507,6 +1507,33 @@ GtSmaCCKotlinExamples >> singleClassMethod [
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodFunctionTypeParameter [
+	<gtExample>
+	<return: #FAMIXParameter>
+	| directory model method parameter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        class Example {
+                fun onClick(handler: (Int) -> Unit) {}
+        }
+        '} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'onClick' ].
+	parameter := method parameters first.
+	self assert: parameter name equals: 'handler'.
+	self assert: parameter declaredType name equals: '(Int) -> Unit'.
+	self assert: parameter declaredType isStub.
+	self assert: parameter declaredType container name equals: '__UNKNOWN__'.
+	^ parameter
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleClassMethodGenericParameterType [
 	<gtExample>
 	<return: #FAMIXParameter>
@@ -1710,6 +1737,33 @@ class Example {
 	self assert: local declaredType == stringType.
 	self assert: stringType container mooseName equals: 'kotlin'.
 	^ local
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodNullableParameter [
+	<gtExample>
+	<return: #FAMIXParameter>
+	| directory model method parameter |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        class Example {
+                fun greet(message: String?) {}
+        }
+        '} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'greet' ].
+	parameter := method parameters first.
+	self assert: parameter name equals: 'message'.
+	self assert: parameter declaredType name equals: 'String?'.
+	self assert: parameter declaredType isStub.
+	self assert: parameter declaredType container name equals: '__UNKNOWN__'.
+	^ parameter
 ]
 
 { #category : 'examples' }
