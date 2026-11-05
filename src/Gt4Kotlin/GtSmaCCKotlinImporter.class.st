@@ -331,12 +331,7 @@ GtSmaCCKotlinImporter >> ensureLocalVariableFrom: aPropertyNode declaration: aVa
 			mooseModel: model;
 			yourself.
 	declaredType := aVariableDeclaration type.
-	declaredType
-		ifNotNil: [ declaredTypeReferences
-				add: {var.
-						declaredType source.
-						aPropertyNode topParent.
-						scopeStack first} ].
+	declaredType ifNotNil: [ self recordDeclaredType: declaredType of: var ].
 	currentFile addEntity: var.
 	^ var
 ]

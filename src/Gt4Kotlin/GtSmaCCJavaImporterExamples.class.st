@@ -1103,6 +1103,39 @@ public class Example {
 ]
 
 { #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleClassMethodLocalVariableGenericType [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model local listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> '
+        package com.example;
+
+        import java.util.List;
+
+        public class Example {
+                public void greet() {
+                        List<String> names = List.of();
+                }
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	local := model allLocalVariables detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: local declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'java::util::List'.
+	^ local
+]
+
+{ #category : 'examples' }
 GtSmaCCJavaImporterExamples >> singleClassMethodParameter [
 	<gtExample>
 	<return: #FAMIXParameter>

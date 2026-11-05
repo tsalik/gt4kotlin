@@ -1652,6 +1652,37 @@ class Example {
 	^ local
 ]
 
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodLocalVariableGenericType [
+	<gtExample>
+	<return: #FAMIXLocalVariable>
+	| directory model local listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        class Example {
+                fun greet() {
+                        val names: List<String> = emptyList()
+                }
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	local := model allLocalVariables detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: local declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'kotlin::collections::List'.
+	^ local
+]
+
 { #category : 'examples-type-inference' }
 GtSmaCCKotlinExamples >> singleClassMethodLocalVariableInferredType [
 	<gtExample>
