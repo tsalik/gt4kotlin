@@ -303,12 +303,7 @@ GtSmaCCKotlinImporter >> ensureGlobalVariableNamed: aName typed: aTypeNode from:
 			parentScope: aContainer;
 			mooseModel: model;
 			yourself.
-	aTypeNode
-		ifNotNil: [ declaredTypeReferences
-				add: {var.
-						aTypeNode source.
-						aNode topParent.
-						scopeStack first} ].
+	aTypeNode ifNotNil: [ self recordDeclaredType: aTypeNode of: var ].
 	currentFile addEntity: var.
 	^ var
 ]

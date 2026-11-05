@@ -3028,6 +3028,32 @@ val greeting: String
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelPropertyGenericType [
+	<gtExample>
+	<return: #FAMIXGlobalVariable>
+	| directory model variable listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        val names: List<String> = emptyList()
+        '} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	variable := model allGlobalVariables detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: variable declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'kotlin::collections::List'.
+	^ variable
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleTopLevelPropertyGetter [
 	<gtExample>
 	<return: #FAMIXFunction>
