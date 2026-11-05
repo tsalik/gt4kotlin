@@ -293,11 +293,7 @@ GtSmaCCKotlinImporter >> ensureFunctionFrom: aFunctionDeclarationNode in: aNames
 			yourself.
 	aFunctionDeclarationNode colonToken
 		ifNil: [ function declaredType: (self defaultImportedTypeNamed: 'Unit') ]
-		ifNotNil: [ declaredTypeReferences
-				add: {function.
-						aFunctionDeclarationNode types last source.
-						aFunctionDeclarationNode topParent.
-						scopeStack first} ].
+		ifNotNil: [ self recordDeclaredType: aFunctionDeclarationNode of: function ].
 	aFunctionDeclarationNode attributeNamed: #modelObject put: function.
 	currentFile addEntity: function.
 	^ function
@@ -366,11 +362,7 @@ GtSmaCCKotlinImporter >> ensureMethodFrom: functionDeclarationNode in: aContaine
 			yourself.
 	functionDeclarationNode colonToken
 		ifNil: [ method declaredType: (self defaultImportedTypeNamed: 'Unit') ]
-		ifNotNil: [ declaredTypeReferences
-				add: {method.
-						functionDeclarationNode types last segments last name source.
-						functionDeclarationNode topParent.
-						scopeStack first} ].
+		ifNotNil: [ self recordDeclaredType: functionDeclarationNode of: method ].
 	functionDeclarationNode attributeNamed: #modelObject put: method.
 	currentFile addEntity: method.
 	^ method
@@ -532,6 +524,15 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 	(self starImportedTypeNamed: aString in: aFileNode) ifNotNil: [ :type | ^ type ].
 	(self defaultImportedTypeNamed: aString) ifNotNil: [ :type | ^ type ].
 	^ self unknownTypeNamed: aString
+]
+
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
+	^ declaredTypeReferences
+		add: {anEntity.
+				aTypeNode types last segments last name source.
+				aTypeNode topParent.
+				currentFile}
 ]
 
 { #category : 'importing' }

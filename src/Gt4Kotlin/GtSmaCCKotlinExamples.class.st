@@ -2807,6 +2807,33 @@ GtSmaCCKotlinExamples >> singleTopLevelFunctionAnnotation [
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleTopLevelFunctionGeneritReturnType [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model method listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+        
+        fun names(): List<String> {
+        		return emptyList()
+        }'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allFunctions detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: method declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'kotlin::collections::List'.
+	^ method
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleTopLevelFunctionLocalVariable [
 	<gtExample>
 	<return: #FAMIXLocalVariable>
