@@ -431,6 +431,37 @@ public class Car {
 ]
 
 { #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleClassAttributeGenericType [
+	<gtExample>
+	<return: #FAMIXAttribute>
+	| directory model attribute listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> '
+        package com.example;
+
+        import java.util.List;
+
+        public class Example {
+                private List<String> names;
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	attribute := model allAttributes detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: attribute declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'java::util::List'.
+	^ attribute
+]
+
+{ #category : 'examples' }
 GtSmaCCJavaImporterExamples >> singleClassAttributeInFileEntities [
 	<gtExample>
 	<return: #FAMIXFile>

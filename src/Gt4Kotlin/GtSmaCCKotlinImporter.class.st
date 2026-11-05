@@ -229,12 +229,7 @@ GtSmaCCKotlinImporter >> ensureAttributeNamed: aName typed: aTypeNode from: aNod
 			parentType: aContainer;
 			mooseModel: model;
 			yourself.
-	aTypeNode
-		ifNotNil: [ declaredTypeReferences
-				add: {attr.
-						aTypeNode source.
-						aNode topParent.
-						scopeStack first} ].
+	aTypeNode ifNotNil: [ self recordDeclaredType: aTypeNode of: attr ].
 	self addModifiers: aNode modifiers to: attr.
 	aNode valToken ifNotNil: [ attr isFinal: true ].
 	currentFile addEntity: attr.

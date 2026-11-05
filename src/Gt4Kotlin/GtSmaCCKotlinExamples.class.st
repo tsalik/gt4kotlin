@@ -949,6 +949,35 @@ class Car {
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassAttributeGenericType [
+	<gtExample>
+	<return: #FAMIXAttribute>
+	| directory model attribute listType |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> '
+        package com.example
+
+        class Example {
+                private val names: List<String> = emptyList()
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	attribute := model allAttributes detect: [ :each | each name = 'names' ].
+	listType := model allTypes detect: [ :each | each name = 'List' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: attribute declaredType == listType.
+	self assert: listType isStub.
+	self assert: listType mooseName equals: 'kotlin::collections::List'.
+	^ attribute
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleClassAttributeInFileEntities [
 	<gtExample>
 	<return: #FAMIXFile>
