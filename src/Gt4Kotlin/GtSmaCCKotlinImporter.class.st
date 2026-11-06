@@ -518,7 +518,7 @@ GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
 		add: {anEntity.
 				typeName.
 				aTypeNode topParent.
-				currentFile}
+				scopeStack first}
 ]
 
 { #category : 'importing' }

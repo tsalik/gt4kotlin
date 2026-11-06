@@ -115,6 +115,34 @@ GtSmaCCJavaImporterExamples >> genericMethodParameter [
 ]
 
 { #category : 'examples' }
+GtSmaCCJavaImporterExamples >> genericTypeIsNotAParameterizedType [
+	<gtExample>
+	<return: #FAMIXAttribute>
+	| directory model attribute |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> '
+        package com.example;
+
+        import java.util.Map;
+
+        public class Example {
+                private Map<String, Integer> counts;
+        }
+        '}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	attribute := model allAttributes detect: [ :each | each name = 'counts' ].
+	self assert: (model allWithType: FAMIXParameterizedType) isEmpty.
+	self assert: (attribute declaredType isKindOf: FAMIXParameterizedType) not.
+	self assert: attribute declaredType name equals: 'Map'.
+	^ attribute
+]
+
+{ #category : 'examples' }
 GtSmaCCJavaImporterExamples >> inheritanceBetweenClassesInDifferentPackagesModel [
 	<gtExample>
 	<return: #MooseModel>

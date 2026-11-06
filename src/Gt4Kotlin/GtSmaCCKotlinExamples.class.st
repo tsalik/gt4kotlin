@@ -265,6 +265,71 @@ class Outer {
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> customGenericDeclaredType [
+	<gtExample>
+	<return: #FAMIXMethod>
+	| directory model method responseClass |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Api.kt'
+						-> 'package com.example
+
+interface Api {
+        fun items(): Response<List<Item>>
+}
+'.
+					'Response.kt'
+						-> 'package com.example
+
+class Response<T>(val data: T)
+
+class Item
+'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	method := model allModelMethods detect: [ :each | each name = 'items' ].
+	responseClass := model allModelClasses
+			detect: [ :each | each name = 'Response' ].
+	self
+		assert: (model allTypes noneSatisfy: [ :each | each name includesSubstring: '<' ]).
+	self assert: method declaredType == responseClass.
+	self assert: responseClass isStub not.
+	^ method
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> declaredTypeInTheSamePackage [
+	<gtExample>
+	<return: #FAMIXAttribute>
+	| directory model attribute classB |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'A.kt'
+						-> 'package com.example
+
+class A {
+	lateinit var b: B
+}
+'.
+					'B.kt'
+						-> 'package com.example
+
+class B
+'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	attribute := model allAttributes detect: [ :each | each name = 'b' ].
+	classB := model allModelClasses detect: [ :each | each name = 'B' ].
+	self assert: attribute declaredType == classB.
+	self assert: classB isStub not.
+	self assert: classB container mooseName equals: 'com::example'.
+	^ attribute
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> declaredTypesForwardReference [
 	<gtExample>
 	<return: #FAMIXAttribute>
@@ -2951,7 +3016,7 @@ GtSmaCCKotlinExamples >> singleTopLevelFunctionAnnotation [
 ]
 
 { #category : 'examples' }
-GtSmaCCKotlinExamples >> singleTopLevelFunctionGeneritReturnType [
+GtSmaCCKotlinExamples >> singleTopLevelFunctionGenericReturnType [
 	<gtExample>
 	<return: #FAMIXMethod>
 	| directory model method listType |
