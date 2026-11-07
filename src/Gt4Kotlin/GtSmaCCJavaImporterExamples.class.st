@@ -1100,6 +1100,43 @@ GtSmaCCJavaImporterExamples >> singleClassMethodInFileEntities [
 ]
 
 { #category : 'examples' }
+GtSmaCCJavaImporterExamples >> singleClassMethodInvocation [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation caller callee |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.java'
+						-> 'package com.example;
+
+public class Example {
+        public String greet() {
+                return greeting();
+        }
+
+        private String greeting() {
+                return "Hello";
+        }
+}
+'}
+					asDictionary.
+	model := GtSmaCCJavaImporter new
+			baseDirectory: directory;
+			buildJavaModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	caller := model allModelMethods detect: [ :each | each name = 'greet' ].
+	self assert: invocation sender == caller.
+	self assert: invocation signature equals: 'greeting'.
+	self assert: invocation sourceText equals: 'greeting()'.
+	callee := model allModelMethods detect: [ :each | each name = 'greeting' ].
+	self assert: invocation candidates size equals: 1.
+	self assert: invocation candidates first == callee.
+	self assert: invocation to first == callee.
+	^ invocation
+]
+
+{ #category : 'examples' }
 GtSmaCCJavaImporterExamples >> singleClassMethodLocalVariable [
 	<gtExample>
 	<return: #FAMIXLocalVariable>

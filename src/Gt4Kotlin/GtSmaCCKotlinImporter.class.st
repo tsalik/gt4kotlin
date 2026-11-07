@@ -95,7 +95,21 @@ GtSmaCCKotlinImporter >> buildKotlinModel [
 	self resolveSuperTypeReferences.
 	self resolveAnnotationTypeReferences.
 	self addMethodSignatures.
+	self resolveInvocationCandidates.
 	^ model
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> calleeOf: aPostfixExpression [
+	"The parser attaches a call suffix to a preceding return expression:
+        `return greeting()` becomes (return greeting)(), and `return (x)` becomes (return)(x).
+        Unwrap the return; a bare return has no callee."
+
+	| callee |
+	callee := aPostfixExpression expression.
+	(callee isKindOf: KotlinReturnExpressionNode)
+		ifTrue: [ callee := callee value ].
+	^ callee
 ]
 
 { #category : 'importing' }
@@ -319,6 +333,19 @@ GtSmaCCKotlinImporter >> ensureInitializerFrom: anAnonymousInitializer in: aClas
 			yourself.
 	currentFile addEntity: method.
 	^ method
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> ensureInvocationFrom: aPostfixExpression callee: aCalleeNode in: aBehavioralEntity [
+	| invocation |
+	invocation := FAMIXInvocation new
+			signature: aCalleeNode source;
+			sender: aBehavioralEntity;
+			sourceAnchor: (self sourceAnchorFrom: aCalleeNode to: aPostfixExpression suffix);
+			mooseModel: model;
+			yourself.
+	currentFile addEntity: invocation.
+	^ invocation
 ]
 
 { #category : 'private' }
@@ -559,6 +586,15 @@ GtSmaCCKotlinImporter >> resolveDeclaredTypeReferences [
 						namespace: each fourth) ]
 ]
 
+{ #category : 'importing' }
+GtSmaCCKotlinImporter >> resolveInvocationCandidates [
+	model allInvocations
+		do: [ :invocation | 
+			(invocation sender notNil and: [ invocation sender isMethod ])
+				ifTrue: [ invocation sender parentType methods
+						do: [ :each | each name = invocation signature ifTrue: [ invocation addCandidate: each ] ] ] ]
+]
+
 { #category : 'accessing' }
 GtSmaCCKotlinImporter >> resolveSuperTypeReferences [
 	superTypeReferences
@@ -580,6 +616,15 @@ GtSmaCCKotlinImporter >> sourceAnchorFrom: aNode [
 		file: currentFile
 		startPos: aNode startPosition
 		endPos: aNode stopPosition
+		model: model
+]
+
+{ #category : 'accessing' }
+GtSmaCCKotlinImporter >> sourceAnchorFrom: aStartNode to: aStopNode [
+	^ FAMIXIndexedFileEntityAnchor
+		file: currentFile
+		startPos: aStartNode startPosition
+		endPos: aStopNode stopPosition
 		model: model
 ]
 
@@ -778,6 +823,20 @@ GtSmaCCKotlinImporter >> visitObjectDeclaration: anObjectDeclaration [
 	^ self
 		assignScope: object
 		around: [ super visitObjectDeclaration: anObjectDeclaration ]
+]
+
+{ #category : 'visiting' }
+GtSmaCCKotlinImporter >> visitPostfixExpression: aPostfixExpression [
+	((aPostfixExpression suffix isKindOf: KotlinCallSuffixNode)
+		and: [ self currentScope notNil
+				and: [ self currentScope isFunction or: [ self currentScope isMethod ] ] ])
+		ifTrue: [ (self calleeOf: aPostfixExpression)
+				ifNotNil: [ :callee | 
+					self
+						ensureInvocationFrom: aPostfixExpression
+						callee: callee
+						in: self currentScope ] ].
+	^ super visitPostfixExpression: aPostfixExpression
 ]
 
 { #category : 'visiting' }

@@ -973,6 +973,29 @@ object Derived : Base {}'} asDictionary.
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> returnParenthesizedExpressionIsNotAnInvocation [
+	<gtExample>
+	<return: #MooseModel>
+	| directory model |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        fun length(size: Int): Int {
+                return (size - 1)
+        }
+}
+'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations isEmpty.
+	^ model
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> sincleClassModelSourceLanguage [
 	<gtExample>
 	<return: #MooseModel>
@@ -1711,6 +1734,43 @@ GtSmaCCKotlinExamples >> singleClassMethodInFileEntities [
 	method := class methods detect: [:each | each name = 'greet'].
 	self assert: (file entities includes: method).
 	^ file
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodInvocation [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation caller callee |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        fun greet(): String {
+                return greeting()
+        }
+
+        private fun greeting(): String {
+                return "Hello";
+        }
+}
+'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	caller := model allModelMethods detect: [ :each | each name = 'greet' ].
+	self assert: invocation sender == caller.
+	self assert: invocation signature equals: 'greeting'.
+	self assert: invocation sourceText equals: 'greeting()'.
+	callee := model allModelMethods detect: [ :each | each name = 'greeting' ].
+	self assert: invocation candidates size equals: 1.
+	self assert: invocation candidates first == callee.
+	self assert: invocation to first == callee.
+	^ invocation
 ]
 
 { #category : 'examples' }
