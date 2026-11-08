@@ -337,13 +337,21 @@ GtSmaCCKotlinImporter >> ensureInitializerFrom: anAnonymousInitializer in: aClas
 
 { #category : 'visiting' }
 GtSmaCCKotlinImporter >> ensureInvocationFrom: aPostfixExpression callee: aCalleeNode in: aBehavioralEntity [
-	| invocation |
+	| invocation hasReceiver |
 	invocation := FAMIXInvocation new
-			signature: aCalleeNode source;
 			sender: aBehavioralEntity;
-			sourceAnchor: (self sourceAnchorFrom: aCalleeNode to: aPostfixExpression suffix);
+			sourceAnchor: (self
+					sourceAnchorStartingAt: (self startPositionWithoutReturn: aCalleeNode)
+					endingAt: aPostfixExpression suffix stopPosition);
 			mooseModel: model;
 			yourself.
+	hasReceiver := (aCalleeNode isKindOf: KotlinPostfixExpressionNode)
+			and: [ aCalleeNode suffix isKindOf: KotlinNavigationSuffixNode ].
+	hasReceiver
+		ifTrue: [ invocation
+				signature: aCalleeNode suffix member source;
+				receiverSourceCode: (self receiverSourceOf: aCalleeNode expression) ]
+		ifFalse: [ invocation signature: aCalleeNode source ].
 	currentFile addEntity: invocation.
 	^ invocation
 ]
@@ -533,6 +541,13 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 	^ self unknownTypeNamed: aString
 ]
 
+{ #category : 'private' }
+GtSmaCCKotlinImporter >> receiverSourceOf: aReceiverNode [
+	^ (aReceiverNode completeSource
+		copyFrom: (self startPositionWithoutReturn: aReceiverNode)
+		to: aReceiverNode stopPosition) asString
+]
+
 { #category : 'importing' }
 GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
 	| typeName |
@@ -612,19 +627,15 @@ GtSmaCCKotlinImporter >> resolveSuperTypeReferences [
 
 { #category : 'accessing' }
 GtSmaCCKotlinImporter >> sourceAnchorFrom: aNode [
-	^ FAMIXIndexedFileEntityAnchor
-		file: currentFile
-		startPos: aNode startPosition
-		endPos: aNode stopPosition
-		model: model
+	^ self sourceAnchorStartingAt: aNode startPosition endingAt: aNode stopPosition
 ]
 
 { #category : 'accessing' }
-GtSmaCCKotlinImporter >> sourceAnchorFrom: aStartNode to: aStopNode [
+GtSmaCCKotlinImporter >> sourceAnchorStartingAt: aStartPosition endingAt: aStopPosition [
 	^ FAMIXIndexedFileEntityAnchor
 		file: currentFile
-		startPos: aStartNode startPosition
-		endPos: aStopNode stopPosition
+		startPos: aStartPosition
+		endPos: aStopPosition
 		model: model
 ]
 
@@ -653,6 +664,21 @@ GtSmaCCKotlinImporter >> starImportedTypeNamed: aString in: aFileNode [
 						inNamespace: (self
 								ensureNamespaceFromNames: (import path names collect: [ :each | each source ]))
 						ifNone: [ nil ] ] ]
+]
+
+{ #category : 'private' }
+GtSmaCCKotlinImporter >> startPositionWithoutReturn: aNode [
+	"The parser attaches a return to the innermost operand of a chain:
+        `return greeter.formatter.greeting()` parses as (((return greeter).formatter).greeting)().
+        Answer where aNode starts once the return is skipped."
+
+	| leftmost |
+	leftmost := aNode.
+	[ leftmost isKindOf: KotlinPostfixExpressionNode ]
+		whileTrue: [ leftmost := leftmost expression ].
+	^ (leftmost isKindOf: KotlinReturnExpressionNode)
+		ifTrue: [ leftmost value startPosition ]
+		ifFalse: [ aNode startPosition ]
 ]
 
 { #category : 'accessing' }

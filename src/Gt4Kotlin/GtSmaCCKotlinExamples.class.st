@@ -1774,6 +1774,100 @@ class Example {
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodInvocationExpressionWithReceiver [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation caller |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        private lateinit var greeter: Greeter
+
+        fun greet(): String = greeter.greeting()
+       
+}
+'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	caller := model allModelMethods detect: [ :each | each name = 'greet' ].
+	self assert: invocation sender == caller.
+	self assert: invocation signature equals: 'greeting'.
+	self assert: invocation receiverSourceCode equals: 'greeter'.
+	^ invocation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodInvocationWithChainedReceiver [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation caller |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        private lateinit var greeter: Greeter
+
+        fun greet(): String {
+                return greeter.formatter.greeting()
+        }
+}
+'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	caller := model allModelMethods detect: [ :each | each name = 'greet' ].
+	self assert: invocation sender == caller.
+	self assert: invocation signature equals: 'greeting'.
+	self assert: invocation receiverSourceCode equals: 'greeter.formatter'.
+	self assert: invocation sourceText equals: 'greeter.formatter.greeting()'.
+	^ invocation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodInvocationWithReceiver [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation caller |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        private lateinit var greeter: Greeter
+
+        fun greet(): String {
+                return greeter.greeting()
+        }
+}
+'}
+					asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	caller := model allModelMethods detect: [ :each | each name = 'greet' ].
+	self assert: invocation sender == caller.
+	self assert: invocation signature equals: 'greeting'.
+	self assert: invocation receiverSourceCode equals: 'greeter'.
+	self assert: invocation sourceText equals: 'greeter.greeting()'.
+	^ invocation
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> singleClassMethodLocalVariable [
 	<gtExample>
 	<return: #FAMIXLocalVariable>
