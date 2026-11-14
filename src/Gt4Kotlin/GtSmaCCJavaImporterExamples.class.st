@@ -1172,7 +1172,7 @@ public class Example {
 GtSmaCCJavaImporterExamples >> singleClassMethodInvocationWithReceiver [
 	<gtExample>
 	<return: #FAMIXInvocation>
-	| directory model invocation caller |
+	| directory model invocation caller callee |
 	directory := self
 			sourceDirectoryNamed: 'com/example'
 			withFiles: {'Example.java'
@@ -1183,6 +1183,15 @@ public class Example {
 
         public String greet() {
                 return greeter.greeting();
+        }
+}
+'.
+					'Greeter.java'
+						-> 'package com.example;
+
+public class Greeter {
+        public String greeting() {
+                return "Hello";
         }
 }
 '}
@@ -1196,7 +1205,11 @@ public class Example {
 	self assert: invocation sender == caller.
 	self assert: invocation signature equals: 'greeting'.
 	self assert: invocation receiverSourceCode equals: 'greeter'.
-	self assert: invocation sourceText equals: 'greeter.greeting()'.
+	callee := model allModelMethods
+			detect: [ :each | each name = 'greeting' and: [ each parentType name = 'Greeter' ] ].
+	self assert: invocation candidates size equals: 1.
+	self assert: invocation candidates first == callee.
+	self assert: invocation to first == callee.
 	^ invocation
 ]
 

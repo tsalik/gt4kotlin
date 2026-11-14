@@ -1839,7 +1839,7 @@ class Example {
 GtSmaCCKotlinExamples >> singleClassMethodInvocationWithReceiver [
 	<gtExample>
 	<return: #FAMIXInvocation>
-	| directory model invocation caller |
+	| directory model invocation caller callee |
 	directory := self
 			sourceDirectoryNamed: 'com/example'
 			withFiles: {'Example.kt'
@@ -1850,6 +1850,15 @@ class Example {
 
         fun greet(): String {
                 return greeter.greeting()
+        }
+}
+'.
+					'Greeter.kt'
+						-> 'package com.example
+
+class Greeter {
+        fun greeting(): String {
+                return "Hello"
         }
 }
 '}
@@ -1863,7 +1872,11 @@ class Example {
 	self assert: invocation sender == caller.
 	self assert: invocation signature equals: 'greeting'.
 	self assert: invocation receiverSourceCode equals: 'greeter'.
-	self assert: invocation sourceText equals: 'greeter.greeting()'.
+	callee := model allModelMethods
+			detect: [ :each | each name = 'greeting' and: [ each parentType name = 'Greeter' ] ].
+	self assert: invocation candidates size equals: 1.
+	self assert: invocation candidates first == callee.
+	self assert: invocation to first == callee.
 	^ invocation
 ]
 

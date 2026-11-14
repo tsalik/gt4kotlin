@@ -11,7 +11,8 @@ Class {
 		'declaredTypeReferences',
 		'superTypeReferences',
 		'currentFile',
-		'annotationTypeReferences'
+		'annotationTypeReferences',
+		'invocationReceivers'
 	],
 	#category : 'Gt4Kotlin',
 	#package : 'Gt4Kotlin'
@@ -335,7 +336,7 @@ GtSmaCCKotlinImporter >> ensureInitializerFrom: anAnonymousInitializer in: aClas
 	^ method
 ]
 
-{ #category : 'visiting' }
+{ #category : 'importing' }
 GtSmaCCKotlinImporter >> ensureInvocationFrom: aPostfixExpression callee: aCalleeNode in: aBehavioralEntity [
 	| invocation hasReceiver |
 	invocation := FAMIXInvocation new
@@ -348,9 +349,12 @@ GtSmaCCKotlinImporter >> ensureInvocationFrom: aPostfixExpression callee: aCalle
 	hasReceiver := (aCalleeNode isKindOf: KotlinPostfixExpressionNode)
 			and: [ aCalleeNode suffix isKindOf: KotlinNavigationSuffixNode ].
 	hasReceiver
-		ifTrue: [ invocation
+		ifTrue: [ | receiverSource |
+			receiverSource := self receiverSourceOf: aCalleeNode expression.
+			invocationReceivers at: invocation put: receiverSource.
+			invocation
 				signature: aCalleeNode suffix member source;
-				receiverSourceCode: (self receiverSourceOf: aCalleeNode expression) ]
+				receiverSourceCode: receiverSource ]
 		ifFalse: [ invocation signature: aCalleeNode source ].
 	currentFile addEntity: invocation.
 	^ invocation
@@ -508,6 +512,7 @@ GtSmaCCKotlinImporter >> initialize [
 	declaredTypeReferences := OrderedCollection new.
 	superTypeReferences := OrderedCollection new.
 	annotationTypeReferences := OrderedCollection new.
+	invocationReceivers := IdentityDictionary new
 ]
 
 { #category : 'accessing' }
@@ -546,6 +551,20 @@ GtSmaCCKotlinImporter >> receiverSourceOf: aReceiverNode [
 	^ (aReceiverNode completeSource
 		copyFrom: (self startPositionWithoutReturn: aReceiverNode)
 		to: aReceiverNode stopPosition) asString
+]
+
+{ #category : 'private' }
+GtSmaCCKotlinImporter >> receiverTypeOf: anInvocation [
+	"Without a receiver, the call goes to the sender's own class (implicit this).
+	With one, only an attribute of the sender's class is resolved, to its declared type."
+
+	| senderType receiverName |
+	senderType := anInvocation sender parentType.
+	receiverName := invocationReceivers at: anInvocation ifAbsent: [ ^ senderType ].
+	^ senderType attributes
+		detect: [ :each | each name = receiverName ]
+		ifFound: [ :attribute | attribute declaredType ]
+		ifNone: [ nil ]
 ]
 
 { #category : 'importing' }
@@ -601,13 +620,15 @@ GtSmaCCKotlinImporter >> resolveDeclaredTypeReferences [
 						namespace: each fourth) ]
 ]
 
-{ #category : 'importing' }
+{ #category : 'private' }
 GtSmaCCKotlinImporter >> resolveInvocationCandidates [
 	model allInvocations
 		do: [ :invocation | 
 			(invocation sender notNil and: [ invocation sender isMethod ])
-				ifTrue: [ invocation sender parentType methods
-						do: [ :each | each name = invocation signature ifTrue: [ invocation addCandidate: each ] ] ] ]
+				ifTrue: [ (self receiverTypeOf: invocation)
+						ifNotNil: [ :type | 
+							type methods
+								do: [ :each | each name = invocation signature ifTrue: [ invocation addCandidate: each ] ] ] ] ]
 ]
 
 { #category : 'accessing' }
