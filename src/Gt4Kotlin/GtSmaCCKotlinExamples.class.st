@@ -1800,6 +1800,7 @@ class Example {
 	self assert: invocation sender == caller.
 	self assert: invocation signature equals: 'greeting'.
 	self assert: invocation receiverSourceCode equals: 'greeter'.
+	self assert: invocation isAPotentialInvocation equals: true.
 	^ invocation
 ]
 
@@ -1877,6 +1878,56 @@ class Greeter {
 	self assert: invocation candidates size equals: 1.
 	self assert: invocation candidates first == callee.
 	self assert: invocation to first == callee.
+	^ invocation
+]
+
+{ #category : 'examples' }
+GtSmaCCKotlinExamples >> singleClassMethodInvocationWithUntypedAttributeReceiverMatchesByName [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation greeterGreeting farewellGreeting |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        private val greeter = makeGreeter()
+
+        fun greet(): String {
+                return greeter.greeting()
+        }
+}
+'.
+					'Greeter.kt'
+						-> 'package com.example
+
+class Greeter {
+        fun greeting(): String {
+                return "Hello"
+        }
+}
+
+class Farewell {
+        fun greeting(): String {
+                return "Bye"
+        }
+}
+'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	greeterGreeting := model allModelMethods
+			detect: [ :each | each name = 'greeting' and: [ each parentType name = 'Greeter' ] ].
+	farewellGreeting := model allModelMethods
+			detect: [ :each | each name = 'greeting' and: [ each parentType name = 'Farewell' ] ].
+	invocation := model allInvocations
+			detect: [ :each | each signature = 'greeting' ].
+	self assert: invocation receiverSourceCode equals: 'greeter'.
+	self
+		assert: invocation candidates asSet
+		equals: {greeterGreeting.
+				farewellGreeting} asSet.
 	^ invocation
 ]
 

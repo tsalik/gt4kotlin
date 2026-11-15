@@ -113,6 +113,21 @@ GtSmaCCKotlinImporter >> calleeOf: aPostfixExpression [
 	^ callee
 ]
 
+{ #category : 'resolving' }
+GtSmaCCKotlinImporter >> candidatesFor: anInvocation [
+	"Methods named like the invocation in the receiver's declared type.
+	When the receiver is an attribute whose type Kotlin infers (no declared type),
+	fall back to every model method with that name."
+
+	(self receiverTypeOf: anInvocation)
+		ifNotNil: [ :type | ^ type methods select: [ :each | each name = anInvocation signature ] ].
+	(self receiverAttributeOf: anInvocation)
+		ifNotNil: [ :attribute | 
+			attribute declaredType
+				ifNil: [ ^ model allModelMethods select: [ :each | each name = anInvocation signature ] ] ].
+	^ #()
+]
+
 { #category : 'importing' }
 GtSmaCCKotlinImporter >> createAnnotationType: aString in: aNamespace [
 	^ FAMIXAnnotationType new
@@ -546,6 +561,15 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 	^ self unknownTypeNamed: aString
 ]
 
+{ #category : 'resolving' }
+GtSmaCCKotlinImporter >> receiverAttributeOf: anInvocation [
+	| receiverName |
+	receiverName := invocationReceivers at: anInvocation ifAbsent: [ ^ nil ].
+	^ anInvocation sender parentType attributes
+		detect: [ :each | each name = receiverName ]
+		ifNone: [ nil ]
+]
+
 { #category : 'private' }
 GtSmaCCKotlinImporter >> receiverSourceOf: aReceiverNode [
 	^ (aReceiverNode completeSource
@@ -620,15 +644,12 @@ GtSmaCCKotlinImporter >> resolveDeclaredTypeReferences [
 						namespace: each fourth) ]
 ]
 
-{ #category : 'private' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> resolveInvocationCandidates [
 	model allInvocations
 		do: [ :invocation | 
 			(invocation sender notNil and: [ invocation sender isMethod ])
-				ifTrue: [ (self receiverTypeOf: invocation)
-						ifNotNil: [ :type | 
-							type methods
-								do: [ :each | each name = invocation signature ifTrue: [ invocation addCandidate: each ] ] ] ] ]
+				ifTrue: [ (self candidatesFor: invocation) do: [ :each | invocation addCandidate: each ] ] ]
 ]
 
 { #category : 'accessing' }
