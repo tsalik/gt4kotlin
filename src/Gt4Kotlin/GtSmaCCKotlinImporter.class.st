@@ -13,7 +13,8 @@ Class {
 		'currentFile',
 		'annotationTypeReferences',
 		'invocationReceivers',
-		'methodsByName'
+		'methodsByName',
+		'exclusionPatterns'
 	],
 	#category : 'Gt4Kotlin',
 	#package : 'Gt4Kotlin'
@@ -501,6 +502,14 @@ GtSmaCCKotlinImporter >> ensureSecondaryConstructorFrom: aSecondaryConstructor i
 	^ constructor
 ]
 
+{ #category : 'accessing' }
+GtSmaCCKotlinImporter >> excluding: aCollectionOfPatterns [
+	"Skip any file or directory whose basename matches one of these patterns
+	(e.g. #('build' 'build-logic'))"
+
+	exclusionPatterns := aCollectionOfPatterns
+]
+
 { #category : 'importing' }
 GtSmaCCKotlinImporter >> explicitlyImportedAnnotationTypeNamed: aString in: aFileNode [
 	^ aFileNode imports
@@ -530,14 +539,24 @@ GtSmaCCKotlinImporter >> initialize [
 	declaredTypeReferences := OrderedCollection new.
 	superTypeReferences := OrderedCollection new.
 	annotationTypeReferences := OrderedCollection new.
-	invocationReceivers := IdentityDictionary new
+	invocationReceivers := IdentityDictionary new.
+	exclusionPatterns := #()
+]
+
+{ #category : 'testing' }
+GtSmaCCKotlinImporter >> isExcluded: aFileReference [
+	^ exclusionPatterns
+		anySatisfy: [ :pattern | pattern match: aFileReference basename ]
 ]
 
 { #category : 'enumerating' }
 GtSmaCCKotlinImporter >> kotlinAstsDo: aBlock [
 	asts
-		ifNil: [ asts := OrderedCollection new.
-			(KotlinParser sourceFilesIn: baseDirectory)
+		ifNil: [ | files |
+			files := OrderedCollection new.
+			self kotlinFilesIn: baseDirectory do: [ :each | files add: each ].
+			asts := OrderedCollection new.
+			files
 				do: [ :each | asts add: (KotlinParser parseFileWithErrors: each) ]
 				displayingProgress: [ :each | 'Parsing ' , each basename ] ].
 	asts
@@ -545,6 +564,16 @@ GtSmaCCKotlinImporter >> kotlinAstsDo: aBlock [
 		displayingProgress: [ :each | 
 			'Importing '
 				, (each filename ifNil: [ '' ] ifNotNil: [ :fn | fn asFileReference basename ]) ]
+]
+
+{ #category : 'enumerating' }
+GtSmaCCKotlinImporter >> kotlinFilesIn: aDirectory do: aBlock [
+	"Walk the tree, never entering an excluded directory."
+
+	(aDirectory filesMatching: '*' , KotlinParser fileExtension)
+		do: [ :each | (self isExcluded: each) ifFalse: [ aBlock value: each ] ].
+	aDirectory directories
+		do: [ :each | (self isExcluded: each) ifFalse: [ self kotlinFilesIn: each do: aBlock ] ]
 ]
 
 { #category : 'importing' }

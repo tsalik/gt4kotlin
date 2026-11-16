@@ -450,6 +450,36 @@ class Example {
 ]
 
 { #category : 'examples' }
+GtSmaCCKotlinExamples >> excludedDirectoriesAreNotImported [
+	<gtExample>
+	<return: #MooseModel>
+	| directory model |
+	directory := self
+			sourceDirectoryWithFiles: {'app/src/main/kotlin/com/example/Example.kt'
+						-> 'package com.example
+class Example'.
+					'app/build/generated/com/example/Generated.kt'
+						-> 'package com.example
+class Generated'.
+					'core/data/src/main/kotlin/com/example/data/ModuleDependency.kt'
+						-> 'package com.example.data
+class ModuleDependency'.
+					'core/data/build/generated/com/example/data/GeneratedModuleDependency.kt'
+						-> 'package com.example.data
+class GeneratedModuleDependency'.
+					'build-logic/convention/src/main/kotlin/ConventionPlugin.kt'
+						-> 'class ConventionPlugin'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			excluding: #('build' 'build-logic');
+			buildKotlinModel.
+	self
+		assert: (model allModelClasses collect: #name) asArray sorted
+		equals: #('Example' 'ModuleDependency').
+	^ model
+]
+
+{ #category : 'examples' }
 GtSmaCCKotlinExamples >> genericMethodParameter [
 	<gtExample>
 	<return: #FAMIXParameter>
