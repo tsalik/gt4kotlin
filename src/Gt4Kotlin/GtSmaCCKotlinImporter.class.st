@@ -12,7 +12,8 @@ Class {
 		'superTypeReferences',
 		'currentFile',
 		'annotationTypeReferences',
-		'invocationReceivers'
+		'invocationReceivers',
+		'methodsByName'
 	],
 	#category : 'Gt4Kotlin',
 	#package : 'Gt4Kotlin'
@@ -113,7 +114,7 @@ GtSmaCCKotlinImporter >> calleeOf: aPostfixExpression [
 	^ callee
 ]
 
-{ #category : 'resolving' }
+{ #category : 'private' }
 GtSmaCCKotlinImporter >> candidatesFor: anInvocation [
 	"Methods named like the invocation in the receiver's declared type.
 	When the receiver is an attribute whose type Kotlin infers (no declared type),
@@ -122,9 +123,7 @@ GtSmaCCKotlinImporter >> candidatesFor: anInvocation [
 	(self receiverTypeOf: anInvocation)
 		ifNotNil: [ :type | ^ type methods select: [ :each | each name = anInvocation signature ] ].
 	(self receiverAttributeOf: anInvocation)
-		ifNotNil: [ :attribute | 
-			attribute declaredType
-				ifNil: [ ^ model allModelMethods select: [ :each | each name = anInvocation signature ] ] ].
+		ifNotNil: [ :attribute | attribute declaredType ifNil: [ ^ self methodsNamed: anInvocation signature ] ].
 	^ #()
 ]
 
@@ -559,6 +558,18 @@ GtSmaCCKotlinImporter >> lookupTypeNamed: aString inFile: aFileNode namespace: a
 	(self starImportedTypeNamed: aString in: aFileNode) ifNotNil: [ :type | ^ type ].
 	(self defaultImportedTypeNamed: aString) ifNotNil: [ :type | ^ type ].
 	^ self unknownTypeNamed: aString
+]
+
+{ #category : 'accessing' }
+GtSmaCCKotlinImporter >> methodsNamed: aString [
+	"Model methods with that name, indexed on first use like FAMIXCPPImporter>>methodsNamed:.
+	Called only after the visit, when every method is in the model."
+
+	methodsByName
+		ifNil: [ methodsByName := Dictionary new.
+			model allModelMethods
+				do: [ :each | (methodsByName at: each name ifAbsentPut: [ OrderedCollection new ]) add: each ] ].
+	^ methodsByName at: aString ifAbsent: [ #() ]
 ]
 
 { #category : 'resolving' }
