@@ -31,10 +31,14 @@ GtSmaCCKotlinImporter >> addMethodSignature: method [
 					stream << ')' ])
 ]
 
-{ #category : 'accessing' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> addMethodSignatures [
-	model allFunctions do: [ :each | self addMethodSignature: each ].
-	model allModelMethods do: [:each |self addMethodSignature: each]
+	model allFunctions
+		do: [ :each | self addMethodSignature: each ]
+		displayingProgress: 'Adding function signatures'.
+	model allModelMethods
+		do: [ :each | self addMethodSignature: each ]
+		displayingProgress: 'Adding method signatures'
 ]
 
 { #category : 'accessing' }
@@ -114,7 +118,7 @@ GtSmaCCKotlinImporter >> calleeOf: aPostfixExpression [
 	^ callee
 ]
 
-{ #category : 'private' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> candidatesFor: anInvocation [
 	"Methods named like the invocation in the receiver's declared type.
 	When the receiver is an attribute whose type Kotlin infers (no declared type),
@@ -529,12 +533,18 @@ GtSmaCCKotlinImporter >> initialize [
 	invocationReceivers := IdentityDictionary new
 ]
 
-{ #category : 'accessing' }
+{ #category : 'enumerating' }
 GtSmaCCKotlinImporter >> kotlinAstsDo: aBlock [
 	asts
-		ifNil: [ asts := (KotlinParser sourceFilesIn: baseDirectory)
-					collect: [ :each | KotlinParser parseFileWithErrors: each ] ].
-	asts do: aBlock
+		ifNil: [ asts := OrderedCollection new.
+			(KotlinParser sourceFilesIn: baseDirectory)
+				do: [ :each | asts add: (KotlinParser parseFileWithErrors: each) ]
+				displayingProgress: [ :each | 'Parsing ' , each basename ] ].
+	asts
+		do: aBlock
+		displayingProgress: [ :each | 
+			'Importing '
+				, (each filename ifNil: [ '' ] ifNotNil: [ :fn | fn asFileReference basename ]) ]
 ]
 
 { #category : 'importing' }
@@ -631,7 +641,7 @@ GtSmaCCKotlinImporter >> recordSuperTypesOf: aType from: aDeclarationNode [
 						self sourceAnchorFrom: superTypeNode} ]
 ]
 
-{ #category : 'importing' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> resolveAnnotationTypeReferences [
 	annotationTypeReferences
 		do: [ :each | 
@@ -640,9 +650,10 @@ GtSmaCCKotlinImporter >> resolveAnnotationTypeReferences [
 						lookupAnnotationTypeNamed: each second
 						inFile: each third
 						namespace: each fourth) ]
+		displayingProgress: 'Resolving annotation types'
 ]
 
-{ #category : 'private' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> resolveDeclaredTypeReferences [
 	declaredTypeReferences
 		do: [ :each | 
@@ -653,6 +664,7 @@ GtSmaCCKotlinImporter >> resolveDeclaredTypeReferences [
 						lookupTypeNamed: each second
 						inFile: each third
 						namespace: each fourth) ]
+		displayingProgress: 'Resolving declared types'
 ]
 
 { #category : 'resolving' }
@@ -661,9 +673,10 @@ GtSmaCCKotlinImporter >> resolveInvocationCandidates [
 		do: [ :invocation | 
 			(invocation sender notNil and: [ invocation sender isMethod ])
 				ifTrue: [ (self candidatesFor: invocation) do: [ :each | invocation addCandidate: each ] ] ]
+		displayingProgress: 'Resolving invocation candidates'
 ]
 
-{ #category : 'accessing' }
+{ #category : 'resolving' }
 GtSmaCCKotlinImporter >> resolveSuperTypeReferences [
 	superTypeReferences
 		do: [ :each | 
@@ -676,6 +689,7 @@ GtSmaCCKotlinImporter >> resolveSuperTypeReferences [
 								namespace: each fourth);
 						sourceAnchor: each fifth;
 						yourself) ]
+		displayingProgress: 'Resolving super types'
 ]
 
 { #category : 'accessing' }
