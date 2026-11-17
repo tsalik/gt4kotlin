@@ -656,18 +656,21 @@ GtSmaCCKotlinImporter >> recordDeclaredType: aTypeNode of: anEntity [
 				scopeStack first}
 ]
 
-{ #category : 'importing' }
+{ #category : 'private' }
 GtSmaCCKotlinImporter >> recordSuperTypesOf: aType from: aDeclarationNode [
+	"Function-type supertypes such as `() -> T` (kotlin.FunctionN) and any other
+	specifier superTypeNodeFrom: does not recognise are not recorded as inheritance."
+
 	aDeclarationNode annotatedSpecifiers
 		do: [ :each | 
-			| superTypeNode |
-			superTypeNode := self superTypeNodeFrom: each specifier.
-			superTypeReferences
-				add: {aType.
-						superTypeNode source.
-						aDeclarationNode topParent.
-						scopeStack first.
-						self sourceAnchorFrom: superTypeNode} ]
+			(self superTypeNodeFrom: each specifier)
+				ifNotNil: [ :superTypeNode | 
+					superTypeReferences
+						add: {aType.
+								superTypeNode source.
+								aDeclarationNode topParent.
+								scopeStack first.
+								self sourceAnchorFrom: superTypeNode} ] ]
 ]
 
 { #category : 'resolving' }
