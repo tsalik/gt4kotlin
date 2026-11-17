@@ -766,15 +766,22 @@ GtSmaCCKotlinImporter >> starImportedTypeNamed: aString in: aFileNode [
 GtSmaCCKotlinImporter >> startPositionWithoutReturn: aNode [
 	"The parser attaches a return to the innermost operand of a chain:
         `return greeter.formatter.greeting()` parses as (((return greeter).formatter).greeting)().
+        A bare return has no operand: `return (x).f()` parses as (((return)(x)).f)(),
+        so the expression starts at the suffix that follows the return.
         Answer where aNode starts once the return is skipped."
 
-	| leftmost |
+	| leftmost innermost |
 	leftmost := aNode.
 	[ leftmost isKindOf: KotlinPostfixExpressionNode ]
-		whileTrue: [ leftmost := leftmost expression ].
-	^ (leftmost isKindOf: KotlinReturnExpressionNode)
-		ifTrue: [ leftmost value startPosition ]
-		ifFalse: [ aNode startPosition ]
+		whileTrue: [ innermost := leftmost.
+			leftmost := leftmost expression ].
+	(leftmost isKindOf: KotlinReturnExpressionNode)
+		ifFalse: [ ^ aNode startPosition ].
+	^ leftmost value
+		ifNotNil: [ :value | value startPosition ]
+		ifNil: [ innermost
+				ifNil: [ aNode startPosition ]
+				ifNotNil: [ innermost suffix startPosition ] ]
 ]
 
 { #category : 'accessing' }

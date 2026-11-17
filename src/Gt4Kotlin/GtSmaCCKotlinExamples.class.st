@@ -1025,6 +1025,33 @@ class Example {
 	^ model
 ]
 
+{ #category : 'examples - invocations' }
+GtSmaCCKotlinExamples >> returnParenthesizedExpressionWithNavigationCallIsAnInvocation [
+	<gtExample>
+	<return: #FAMIXInvocation>
+	| directory model invocation |
+	directory := self
+			sourceDirectoryNamed: 'com/example'
+			withFiles: {'Example.kt'
+						-> 'package com.example
+
+class Example {
+        fun duration(base: Long, percentage: Float): Long {
+                return (base * percentage).toLong()
+        }
+}
+'} asDictionary.
+	model := GtSmaCCKotlinImporter new
+			baseDirectory: directory;
+			buildKotlinModel.
+	self assert: model allInvocations size equals: 1.
+	invocation := model allInvocations first.
+	self assert: invocation signature equals: 'toLong'.
+	self assert: invocation receiverSourceCode equals: '(base * percentage)'.
+	self assert: invocation sourceText equals: '(base * percentage).toLong()'.
+	^ invocation
+]
+
 { #category : 'examples' }
 GtSmaCCKotlinExamples >> sincleClassModelSourceLanguage [
 	<gtExample>
